@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonic Resonance · Brooklyn Commons particle demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Judson:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --red: #e0343c; --ink: #f2f2f0; --dim: #8b8b88; --line: #2c2c2c; --panel: rgba(14,14,14,.82); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #050505; color: var(--ink); font: 12px/1.45 Inter, system-ui, sans-serif; overflow: hidden; }
+  canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .caps { font: 600 9px/1 Inter, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--red); }
+  .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+  header { position: fixed; left: 28px; top: 24px; pointer-events: none; max-width: 420px; }
+  header h1 { font: 700 30px/1.05 Judson, Georgia, serif; margin: 6px 0 6px; }
+  header p { color: var(--dim); margin: 0; }
+  aside { position: fixed; right: 20px; top: 20px; width: 208px; background: var(--panel); border: 1px solid var(--line); padding: 14px; backdrop-filter: blur(6px); }
+  aside .caps { display: block; margin: 14px 0 7px; }
+  aside .caps:first-child { margin-top: 0; }
+  button { font: inherit; color: var(--ink); background: transparent; border: 1px solid #3a3a3a; padding: 6px 9px; width: 100%; text-align: left; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+  button + button { margin-top: 5px; }
+  button .num { font: 500 10px "IBM Plex Mono", monospace; color: var(--red); }
+  button.on { background: var(--ink); color: #0a0a0a; border-color: var(--ink); }
+  button.solid { background: var(--ink); color: #0a0a0a; border-color: var(--ink); justify-content: center; font-weight: 600; letter-spacing: .08em; font-size: 10px; text-transform: uppercase; border-radius: 99px; }
+  button.armed { border-color: var(--red); color: var(--red); background: transparent; }
+  .row { display: flex; gap: 5px; } .row button { margin: 0; justify-content: center; }
+  .sw { display: flex; gap: 7px; margin-bottom: 6px; }
+  .sw i { width: 17px; height: 17px; border-radius: 50%; cursor: pointer; outline: 1px solid transparent; outline-offset: 2px; }
+  .sw i.on { outline-color: var(--ink); }
+  .hint { color: var(--dim); font-size: 10.5px; margin: 6px 0 0; }
+  #card { position: fixed; left: 28px; bottom: 24px; width: 268px; background: var(--panel); border: 1px solid var(--line); padding: 14px; display: none; backdrop-filter: blur(6px); }
+  #card canvas { width: 240px; height: 240px; display: block; margin: 8px 0 10px; }
+  #card h2 { font: 700 19px/1.1 Judson, serif; margin: 4px 0 0; }
+  #card dl { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin: 0; }
+  #card dt { color: var(--dim); font-size: 9.5px; } #card dd { margin: 0; white-space: nowrap; font: 500 11.5px "IBM Plex Mono", monospace; color: var(--red); }
+  #card p { color: var(--dim); font-size: 10.5px; margin: 9px 0 0; }
+  #tip { position: fixed; pointer-events: none; font: 500 10px "IBM Plex Mono", monospace; background: #f2f2f0; color: #0a0a0a; padding: 3px 6px; display: none; transform: translate(12px, -22px); white-space: nowrap; }
+  .lab { position: fixed; pointer-events: none; font-size: 11px; white-space: nowrap; display: none; }
+  .lab b { font: 500 10px "IBM Plex Mono", monospace; color: var(--red); margin-right: 7px; }
+  .lab { transform: translateX(-100%); } .lab::after { content: ""; display: inline-block; width: 70px; height: 1px; background: #777; vertical-align: middle; margin-left: 9px; }
+  #enter { position: fixed; inset: 0; background: rgba(5,5,5,.86); display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; cursor: pointer; z-index: 5; text-align: center; }
+  #enter h1 { font: 700 44px/1 Judson, serif; margin: 0; } #enter p { color: var(--dim); max-width: 430px; margin: 0; }
+  #enter span { border: 1px solid var(--ink); border-radius: 99px; padding: 8px 18px; font-weight: 600; letter-spacing: .1em; font-size: 10px; text-transform: uppercase; }
+  footer { position: fixed; right: 20px; bottom: 16px; color: #5e5e5c; font-size: 10px; max-width: 420px; text-align: right; }
+.num3 { position: fixed; z-index: 2; pointer-events: none; font: 500 11px/1 'IBM Plex Mono', monospace; color: #111; letter-spacing: .02em; transform: translate(7px, -50%); text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.num3::before { content: ''; position: absolute; left: -9px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: #111; }
+  /* embedded: no text, no intro */
+  header, aside, footer, #enter { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<header>
+  <span class="caps">Sonic Resonance · demo</span>
+  <h1>Brooklyn Commons,<br>read as particles</h1>
+  <p>Every dot is a piece of the plaza. Sound decides its colour, size and height.</p>
+</header>
+
+<aside>
+  <button class="solid" id="side">Side view</button>
+  <span class="caps">Layers</span>
+  <button data-layer="4" class="on"><span class="num">04</span>Objects</button>
+  <button data-layer="3" class="on"><span class="num">03</span>Sound peaks</button>
+  <button data-layer="2" class="on"><span class="num">02</span>Loudness over time</button>
+  <button data-layer="1" class="on"><span class="num">01</span>Ground</button>
+  <span class="caps">Sound Atlas</span>
+  <button id="cards"><span class="num">●</span>Cards colour the ground</button>
+  <button id="add"><span class="num">+</span>Add a recording</button>
+  <span class="caps">Arrangement</span>
+  <div class="row"><button id="stack">Stacked</button><button id="explode" class="on">Apart</button></div>
+  <span class="caps">Your colour</span>
+  <div class="sw" id="sw"></div>
+  <p class="hint" id="hint">Move over a dot to hear that spot. Click it to see its card, or to mark it with your colour.</p>
+</aside>
+
+<div id="card">
+  <span class="caps" id="ctag">Sound card</span>
+  <h2 id="cname"></h2>
+  <canvas id="ring" width="480" height="480"></canvas>
+  <dl><div><dt>level, median</dt><dd id="c1"></dd></div><div><dt>pitch centre</dt><dd id="c2"></dd></div><div><dt>peaks / min</dt><dd id="c3"></dd></div></dl>
+  <p id="cnote"></p>
+</div>
+<div id="tip"></div>
+<div class="lab" id="lab1"><b>01</b>Ground</div>
+<div class="lab" id="lab2"><b>02</b>Loudness over time</div>
+<div class="lab" id="lab3"><b>03</b>Sound peaks</div>
+<div class="lab" id="lab4"><b>04</b>Objects</div>
+<footer>24 field recordings. Positions placed from memory, not GPS. Levels in dBFS, not calibrated. Objects placed for illustration.</footer>
+
+<div id="enter"><h1>Sonic Resonance</h1><p>A plaza in Downtown Brooklyn, drawn from its own sound. Move over the red dots to listen.</p><span>Enter with sound</span></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const MAXR = 40;                      // recordings the shader can hold (24 real, the rest for added ones)
+const GAP = 72;                       // metres between layers when they are apart
+const LIFT = 26;                      // height of the tallest sound peak, metres
+const REACH = 17;                     // metres over which a card colours the ground
+// card colours: low pitch blue at the centre, mid coral, high amber at the rim (the Sound Atlas rule)
+const BAND = ['#3f6fd8', '#6aa7f0', '#f08a7a', '#ef6f8f', '#f4b04a', '#f6dc7a'].map(h => new THREE.Color(h));
+const YOURS = [['#e0343c', 'loud to me'], ['#3d7be0', 'calm'], ['#39a35c', 'I would stay'], ['#8a5be0', 'I pass through'], ['#f2f2f0', 'home']];
+
+const [scene_, buf] = await Promise.all([fetch('data/scene.json?v=2').then(r => r.json()), fetch('data/points.txt').then(r => r.text()).then(t => Uint8Array.from(atob(t), c => c.charCodeAt(0)).buffer)]);
+const S = scene_, P = new Float32Array(buf), N = S.count, ST = S.stride, [NX, NY] = S.size;
+const R = S.recordings;
+const wx = x => x - NX / 2, wz = y => -(y - NY / 2);
+
+// ---------- renderer
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setClearColor(0x050505);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 1, 4000);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 60; controls.maxDistance = 1100;
+const VIEW = { apart: [[-45, 400, 455], [0, 106, 0]], stacked: [[-150, 205, 255], [0, 6, 0]], side: [[0, 120, 760], [0, 108, 0]] };
+const camGoal = { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), t: 1 };
+function fly(v, instant) { const k = Math.max(1, 1.8 / (innerWidth / innerHeight)); camGoal.tgt.set(...v[1]); camGoal.pos.set(...v[0]).sub(camGoal.tgt).multiplyScalar(k).add(camGoal.tgt); camGoal.t = instant ? 1 : 0; if (instant) { camera.position.copy(camGoal.pos); controls.target.copy(camGoal.tgt); } }
+fly(VIEW.apart, true);
+
+// ---------- shared uniforms
+const U = {
+  uScale: { value: 1 }, uTime: { value: 0 }, uCards: { value: 0 }, uActive: { value: -1 },
+  uLevel: { value: new Float32Array(MAXR) },                 // level of each recording right now, 0..1
+  uLoud: { value: new Float32Array(MAXR) },                  // its median level, 0..1
+  uUser: { value: Array.from({ length: MAXR }, () => new THREE.Vector4(0, 0, 0, 0)) },   // a visitor's colour for it
+  uBand: { value: BAND },
+};
+R.forEach((r, i) => U.uLoud.value[i] = r.loud);
+
+// ---------- ground particles (one geometry, drawn once per layer with its own settings)
+const geo = new THREE.BufferGeometry();
+const pos = new Float32Array(N * 3), a1 = new Float32Array(N * 4), a2 = new Float32Array(N * 4), a3 = new Float32Array(N * 4), az = new Float32Array(N);
+const LOUDZ = S.zones.filter(z => z.kind !== 'leaves');
+// how far each particle is from the edge of the open ground (metres, + inside, - outside): the plaza thins out towards it
+const PAD = 48, GW = NX + 2 * PAD, GH = NY + 2 * PAD, openCell = new Uint8Array(GW * GH);
+for (let i = 0; i < N; i++) { const o = i * ST; if (P[o + 2] < 0.5) openCell[(Math.floor(P[o + 1]) + PAD) * GW + Math.floor(P[o]) + PAD] = 1; }
+function distanceTo(want) {                          // two-pass chamfer distance to the nearest cell whose value is `want`
+  const d = new Float32Array(GW * GH), D = 1.4142;
+  for (let i = 0; i < d.length; i++) d[i] = openCell[i] === want ? 0 : 1e6;
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const i = y * GW + x; let v = d[i];
+    if (x > 0) v = Math.min(v, d[i - 1] + 1); if (y > 0) { v = Math.min(v, d[i - GW] + 1); if (x > 0) v = Math.min(v, d[i - GW - 1] + D); if (x < GW - 1) v = Math.min(v, d[i - GW + 1] + D); } d[i] = v; }
+  for (let y = GH - 1; y >= 0; y--) for (let x = GW - 1; x >= 0; x--) { const i = y * GW + x; let v = d[i];
+    if (x < GW - 1) v = Math.min(v, d[i + 1] + 1); if (y < GH - 1) { v = Math.min(v, d[i + GW] + 1); if (x < GW - 1) v = Math.min(v, d[i + GW + 1] + D); if (x > 0) v = Math.min(v, d[i + GW - 1] + D); } d[i] = v; }
+  return d;
+}
+const dOut = distanceTo(1), dIn = distanceTo(0);
+const edgeAt = (x, y) => { const i = Math.min(GH - 1, Math.max(0, Math.floor(y) + PAD)) * GW + Math.min(GW - 1, Math.max(0, Math.floor(x) + PAD)); return dIn[i] - dOut[i]; };
+for (let i = 0; i < N; i++) {
+  const o = i * ST;
+  pos[i * 3] = wx(P[o]); pos[i * 3 + 1] = 0; pos[i * 3 + 2] = wz(P[o + 1]);
+  a1[i * 4] = P[o + 2]; a1[i * 4 + 1] = P[o + 3]; a1[i * 4 + 2] = P[o + 4]; a1[i * 4 + 3] = P[o + 5];   // kind, owner, peaks, band
+  a2[i * 4] = P[o + 6]; a2[i * 4 + 1] = P[o + 7]; a2[i * 4 + 2] = P[o + 8]; a2[i * 4 + 3] = edgeAt(P[o], P[o + 1]);   // dist, rnd, building height, distance to the plaza edge
+  az[i] = P[o + 2] < 0.5 && LOUDZ.some(z => P[o] >= z.x[0] && P[o] <= z.x[1] && P[o + 1] >= z.y[0] && P[o + 1] <= z.y[1]) ? 1 : 0;
+  a3[i * 4] = Math.random(); a3[i * 4 + 1] = Math.random(); a3[i * 4 + 2] = Math.random(); a3[i * 4 + 3] = Math.random();
+}
+geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+geo.setAttribute('a1', new THREE.BufferAttribute(a1, 4)); geo.setAttribute('a2', new THREE.BufferAttribute(a2, 4)); geo.setAttribute('a3', new THREE.BufferAttribute(a3, 4)); geo.setAttribute('az', new THREE.BufferAttribute(az, 1));
+geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 900);
+
+const VS = /* glsl */`
+  attribute vec4 a1; attribute vec4 a2; attribute vec4 a3; attribute float az;
+  uniform float uScale, uTime, uCards, uLift, uFaint, uContour, uReach, uWalls; uniform int uActive;
+  uniform float uLevel[${MAXR}]; uniform float uLoud[${MAXR}]; uniform vec4 uUser[${MAXR}]; uniform vec3 uBand[6];
+  varying vec3 vCol; varying float vA;
+  void main() {
+    float kind = a1.x; int own = int(a1.y + 0.5); float peaks = a1.z; int band = int(a1.w + 0.5);
+    float dist = a2.x, rnd = a2.y, bh = a2.z, edge = a2.w;
+    // a few particles are large and soft, most are fine grains
+    float big = pow(a3.x, 7.0);
+    vec3 p = position; float size = 0.62 + 0.3 * rnd + 2.0 * big; vec3 col = vec3(0.93); float alpha = (0.8 + 0.2 * fract(rnd * 5.3)) * (1.0 - 0.6 * big);
+    // one particle in three is dust: it leaves its place and hangs around it, so no shape ends in a line
+    float dust = step(0.74, a3.y);
+    float ang = a3.z * 6.2832, far = a3.w * a3.w;
+    float breathe = 1.0 + 0.16 * sin(uTime * (0.18 + 0.3 * a3.x) + a3.z * 40.0);
+    float spread = mix(0.5 * a3.w, 1.5 + 16.0 * far, dust) * breathe;
+    p.xz += vec2(cos(ang), sin(ang)) * spread;
+    // every particle drifts slowly on its own path
+    float amp = 0.22 + 1.5 * dust + 1.2 * big;
+    vec3 drift = vec3(sin(uTime * (0.21 + 0.5 * a3.z) + a3.x * 50.0), 0.5 * sin(uTime * (0.17 + 0.4 * a3.w) + a3.y * 50.0), cos(uTime * (0.19 + 0.5 * a3.x) + a3.w * 50.0)) * amp;
+    float twinkle = 0.72 + 0.28 * sin(uTime * (0.6 + 2.2 * a3.w) + a3.x * 70.0);
+    if (kind > 0.5) {                                              // buildings and the haze around the site
+      float up = step(fract(rnd * 7.31), 0.55) * uWalls;
+      p.y += up * fract(rnd * 91.7) * bh;
+      col = vec3(0.62); alpha = (0.16 + 0.34 * fract(rnd * 3.7)) * (1.0 - 0.55 * up); size = 0.3 + 0.35 * rnd + 2.0 * big;
+      // the surroundings thin out with distance from the plaza instead of stopping at the study box
+      float away = max(0.0, -edge);
+      alpha *= step(fract(a3.w * 9.7), exp(-away / 22.0)) * exp(-away / 55.0);
+    } else {
+      p.y += uLift * peaks * ${LIFT.toFixed(1)} + (rnd - 0.5) * 0.25 + dust * (a3.x - 0.35) * (1.0 + 5.0 * far);
+      // solid in the middle of the ground, fewer and fewer towards its edge
+      float keep = smoothstep(-0.5, 4.5, edge);
+      alpha *= mix(step(fract(a3.w * 7.13), 0.12 + 0.88 * keep), 0.4 * exp(-spread / 8.0), dust);
+      size = mix(size, 0.16 + 0.22 * rnd + 1.2 * big, dust);
+      // at the edge of the ground layer the dust rises in thin columns, like the noise of a scan
+      float rim = uWalls * dust * smoothstep(5.0, 0.0, abs(edge)) * step(0.55, a3.x);
+      p.y += rim * pow(fract(a3.w * 31.7), 1.6) * 26.0; p.xz -= vec2(cos(ang), sin(ang)) * spread * 0.8 * rim;
+      // places observed as loud are pink on the ground layer
+      col = mix(col, vec3(0.93, 0.66, 0.70), az * uWalls * (1.0 - dust) * (1.0 - uCards));
+      float lv = uLevel[own], loud = uLoud[own];
+      float fall = smoothstep(uReach, 0.0, dist);                  // 1 at the recording, 0 at the edge of its reach
+      // the card of this recording, dissolved into its ground: colour by pitch band, brightness and size by loudness
+      vec3 card = uBand[band] * (0.5 + 0.6 * loud);
+      float wave = 0.5 + 0.5 * sin(dist * 0.75 - uTime * 5.0);
+      float k = uCards * fall;
+      col = mix(col, card, k);
+      size *= 1.0 + k * (0.5 + 1.6 * loud) + fall * lv * (1.2 + 1.4 * wave);
+      col = mix(col, vec3(1.0, 0.25, 0.27), fall * lv * 0.55 * (1.0 - uCards));
+      vec4 u = uUser[own];                                         // a visitor's reading of this spot
+      float ringU = smoothstep(1.6, 0.0, abs(dist - uReach * 0.72)) + 0.35 * fall;
+      col = mix(col, u.rgb, u.a * clamp(ringU, 0.0, 1.0));
+      if (own == uActive) { size *= 1.0 + 0.5 * fall; }
+      // contour lines of the sound-peaks layer
+      float pv = peaks * ${S.peaksMaxPerMin.toFixed(1)};
+      float on_ = uContour * step(0.035, peaks) * (1.0 - dust);
+      float thin = on_ * smoothstep(0.34, 0.46, abs(fract(pv / ${S.peakStep[0].toFixed(1)}) - 0.5));
+      float bold = on_ * smoothstep(0.44, 0.49, abs(fract(pv / ${S.peakStep[1].toFixed(1)}) - 0.5));
+      col = mix(col, vec3(0.42), thin * 0.8); col = mix(col, vec3(0.9, 0.12, 0.25), bold); size *= 1.0 + 0.3 * bold;
+      alpha *= mix(1.0, 0.22, uFaint);
+    }
+    vCol = col; vA = alpha * twinkle;
+    vec4 mv = modelViewMatrix * vec4(p + drift, 1.0);
+    gl_Position = projectionMatrix * mv;
+    gl_PointSize = max(1.0, size * uScale / -mv.z);
+  }`;
+const FS = /* glsl */`
+  varying vec3 vCol; varying float vA; uniform float uOpacity;
+  void main() { float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(vCol, vA * uOpacity * smoothstep(0.5, 0.2, d)); }`;
+function groundLayer(extra) {
+  const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false,
+    uniforms: { ...U, uLift: { value: 0 }, uFaint: { value: 0 }, uContour: { value: 0 }, uReach: { value: REACH }, uWalls: { value: 1 }, uOpacity: { value: 1 }, ...extra } });
+  const o = new THREE.Points(geo, m); o.frustumCulled = false; scene.add(o); return o;
+}
+const G1 = groundLayer();                                                       // 01 ground (and the cards)
+const G2 = groundLayer({ uFaint: { value: 1 }, uWalls: { value: 0 } });           // faint floor under the loudness circles
+const G3 = groundLayer({ uLift: { value: 1 }, uContour: { value: 1 }, uWalls: { value: 0 } });   // 03 sound peaks
+const G4 = groundLayer({ uFaint: { value: 1 }, uWalls: { value: 0 } });           // faint floor under the objects
+
+// ---------- 02 loudness over time: every circle of the plan becomes a small dome of particles
+const balls = (() => {
+  const p = [], b = [];
+  R.forEach((r, i) => r.circles.forEach(([x, y, tone, lv, t0, t1, rr]) => {
+    const n = Math.round(9 * rr * rr);
+    for (let k = 0; k < n; k++) {
+      const u = Math.random(), v = Math.random(), th = 2 * Math.PI * u, ph = Math.acos(v);          // points on a half sphere
+      const sx = Math.sin(ph) * Math.cos(th), sz = Math.sin(ph) * Math.sin(th), sy = Math.cos(ph);
+      const q = rr * (0.85 + 0.9 * Math.pow(Math.random(), 1.6));   // a loose shell, not a hard surface
+      p.push(wx(x) + sx * q, sy * q * 0.85 + 0.3, wz(y) + sz * q); b.push(i, tone, t0, t1, lv, Math.random());
+    }
+  }));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  const ib = new THREE.InterleavedBuffer(new Float32Array(b), 6);
+  g.setAttribute('b1', new THREE.InterleavedBufferAttribute(ib, 4, 0)); g.setAttribute('b2', new THREE.InterleavedBufferAttribute(ib, 2, 4));
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+    uniforms: { uScale: U.uScale, uTime: U.uTime, uPlay: { value: -1 }, uPlayT: { value: 0 }, uOpacity: { value: 1 } },
+    vertexShader: /* glsl */`
+      attribute vec4 b1; attribute vec2 b2; uniform float uScale, uPlayT, uTime; uniform int uPlay; varying vec3 vCol; varying float vA;
+      void main() {
+        int own = int(b1.x + 0.5); float tone = b1.y;
+        vec3 col = tone < 0.5 ? vec3(0.95) : (tone < 1.5 ? vec3(0.96, 0.62, 0.68) : vec3(0.86, 0.17, 0.22));
+        float now = (own == uPlay && uPlayT >= b1.z && uPlayT < b1.w) ? 1.0 : 0.0;
+        float dim = (uPlay >= 0 && own != uPlay) ? 0.35 : 1.0;
+        vCol = mix(col, vec3(1.0, 0.95, 0.6), now * 0.8); vA = (0.55 + 0.45 * b2.y) * dim;
+        float h1 = fract(sin(dot(position.xz, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 91.7 + b2.y * 13.1);
+        float big = pow(h2, 6.0);
+        vec3 drift = vec3(sin(uTime * (0.3 + 0.6 * h1) + h2 * 50.0), 0.6 * sin(uTime * (0.25 + 0.5 * h2) + h1 * 50.0), cos(uTime * (0.28 + 0.6 * b2.y) + h1 * 30.0)) * (0.25 + 0.9 * big);
+        vA *= (0.75 + 0.25 * sin(uTime * (0.7 + 2.0 * h1) + h2 * 60.0)) * (1.0 - 0.5 * big);
+        vec4 mv = modelViewMatrix * vec4(position + drift, 1.0); gl_Position = projectionMatrix * mv;
+        gl_PointSize = max(1.0, (0.3 + 0.4 * b2.y + 2.2 * big) * (1.0 + now * 1.2) * uScale / -mv.z);
+      }`, fragmentShader: FS });
+  const o = new THREE.Points(g, m); o.frustumCulled = false; scene.add(o); return o;
+})();
+
+// ---------- solid spheres: the loudness moments (layer 2) and the trees (layer 1)
+const SPH_VS = /* glsl */`
+  attribute vec4 s1; attribute vec2 s2; uniform float uPlayT; uniform int uPlay; varying vec3 vCol; varying vec3 vN; varying vec3 vP;
+  void main() {
+    int own = int(s1.x + 0.5); float tone = s1.y;
+    vec3 col = tone < 0.5 ? vec3(0.93) : (tone < 1.5 ? vec3(0.96, 0.66, 0.72) : (tone < 2.5 ? vec3(0.9, 0.16, 0.28) : vec3(0.62)));
+    float now = (own == uPlay && uPlayT >= s1.z && uPlayT < s1.w) ? 1.0 : 0.0;
+    float dim = (uPlay >= 0 && own != uPlay && tone < 2.5) ? 0.4 : 1.0;
+    vCol = mix(col, vec3(1.0, 0.95, 0.6), now * 0.7) * dim; vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vP = position * 7.0 + s2.x * 40.0;
+    vec4 wp = instanceMatrix * vec4(position * (1.0 + now * 0.25), 1.0); gl_Position = projectionMatrix * modelViewMatrix * wp;
+  }`;
+const SPH_FS = /* glsl */`
+  varying vec3 vCol; varying vec3 vN; varying vec3 vP; uniform float uOpacity;
+  float h(vec3 p) { return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+  void main() {
+    float l = 0.62 + 0.38 * max(0.0, dot(normalize(vN), normalize(vec3(-0.3, 0.8, 0.5))));
+    float speck = step(0.9, h(vP));                                   // dark grains, so a sphere reads as a ball of particles
+    gl_FragColor = vec4(vCol * l * (1.0 - 0.55 * speck), uOpacity);
+  }`;
+function spheres(list) {                                              // list of [x, y, z, radius, owner, tone, t0, t1]
+  const m = new THREE.ShaderMaterial({ vertexShader: SPH_VS, fragmentShader: SPH_FS, transparent: true,
+    uniforms: { uPlay: { value: -1 }, uPlayT: { value: 0 }, uOpacity: { value: 1 } } });
+  const g = new THREE.SphereGeometry(1, 20, 14), o = new THREE.InstancedMesh(g, m, list.length), M = new THREE.Matrix4();
+  const s1 = new Float32Array(list.length * 4), s2 = new Float32Array(list.length * 2);
+  list.forEach(([x, y, z, r, own, tone, t0, t1], i) => { M.makeScale(r, r, r).setPosition(x, y, z); o.setMatrixAt(i, M); s1.set([own, tone, t0, t1], i * 4); s2[i * 2] = Math.random(); });
+  g.setAttribute('s1', new THREE.InstancedBufferAttribute(s1, 4)); g.setAttribute('s2', new THREE.InstancedBufferAttribute(s2, 2));
+  o.frustumCulled = false; scene.add(o); return o;
+}
+const solid = spheres(R.flatMap((r, i) => r.circles.map(([x, y, tone, lv, t0, t1, rr]) => [wx(x), rr * 0.75, wz(y), rr * 0.8, i, tone, t0, t1])));
+const trees = spheres((S.trees || []).map(([x, y]) => [wx(x), 2.6, wz(y), 2.9, -1, 3, 0, 0]));
+
+// ---------- a faint grid under each upper layer, and thin lines that tie every recording through the layers
+function grid() {
+  const p = [], X = NX / 2 + 36, Z = NY / 2 + 36, st = 12;
+  for (let x = -Math.floor(X / st) * st; x <= X; x += st) p.push(x, 0, -Z, x, 0, Z);
+  for (let z = -Math.floor(Z / st) * st; z <= Z; z += st) p.push(-X, 0, z, X, 0, z);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  const o = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.09, depthWrite: false })); scene.add(o); return o;
+}
+const grids = [2, 3, 4].map(grid);
+const ties = (() => {
+  const p = []; R.forEach(r => p.push(wx(r.x), 0, wz(r.y), wx(r.x), 1, wz(r.y)));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  const o = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false })); o.frustumCulled = false; scene.add(o); return o;
+})();
+
+// ---------- peaks a minute, written at the six busiest recordings
+const BUSY = [...R].sort((a, b) => b.eventsPerMin - a.eventsPerMin).slice(0, 6).map(r => {
+  let best = 0, bd = 1e9; for (let i = 0; i < N; i++) { const o = i * ST; if (P[o + 2] > 0.5) continue; const d = (P[o] - r.x) ** 2 + (P[o + 1] - r.y) ** 2; if (d < bd) { bd = d; best = P[o + 4]; } }
+  const el = document.createElement('div'); el.className = 'num3'; el.textContent = Math.round(r.eventsPerMin); document.body.appendChild(el);
+  return { r, h: best * LIFT, el };
+});
+
+// ---------- 04 objects: the cut-outs, standing on the plaza
+const objs = new THREE.Group(); scene.add(objs);
+const TL = new THREE.TextureLoader();
+S.objects.forEach(o => {
+  const t = TL.load(o.img); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+  s.center.set(0.5, 0); s.scale.set(o.h * o.aspect * 1.6, o.h * 1.6, 1); s.position.set(wx(o.x), 0, wz(o.y)); objs.add(s);
+});
+
+// ---------- the recording spots
+const spots = new THREE.Group(); scene.add(spots);
+const dotTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.strokeStyle = '#e0343c'; x.lineWidth = 6; x.beginPath(); x.moveTo(32, 62); x.lineTo(32, 20); x.stroke();
+  x.fillStyle = '#e0343c'; x.beginPath(); x.arc(32, 15, 12, 0, 7); x.fill(); return new THREE.CanvasTexture(c); })();
+function addSpot(r) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, transparent: true, depthTest: false })); s.center.set(0.5, 0); s.scale.set(4.6, 4.6, 1); s.position.set(wx(r.x), 0.2, wz(r.y)); spots.add(s); return s; }
+R.forEach(addSpot);
+
+// ---------- state
+const on = { 1: true, 2: true, 3: true, 4: true }; let apart = 1, apartGoal = 1, cards = 0, cardsGoal = 0;
+let active = -1, pinned = -1, yourColour = -1, adding = false;
+const layerY = k => (k - 1) * GAP * apart;
+function arrange() {
+  const stacked = apart < 0.02;
+  G1.visible = on[1] || (stacked && on[3]); G1.position.y = layerY(1);
+  G1.material.uniforms.uLift.value = (on[3] ? 0.45 : 0) * (1 - Math.min(1, apart * 4));
+  G1.material.uniforms.uContour.value = on[3] ? 1 - Math.min(1, apart * 4) : 0;
+  G2.visible = on[2] && !stacked; G2.position.y = layerY(2); G2.material.uniforms.uOpacity.value = Math.min(1, apart * 2);
+  balls.visible = on[2]; balls.position.y = layerY(2) + (on[3] ? 7 * (1 - Math.min(1, apart * 4)) : 0);
+  G3.visible = on[3] && !stacked; G3.position.y = layerY(3); G3.material.uniforms.uOpacity.value = Math.min(1, apart * 2);
+  G4.visible = on[4] && !stacked; G4.position.y = layerY(4); G4.material.uniforms.uOpacity.value = Math.min(1, apart * 2);
+  objs.visible = on[4]; objs.position.y = layerY(4);
+  spots.position.y = layerY(1);
+  solid.visible = on[2]; solid.position.y = balls.position.y;
+  trees.visible = G1.visible && on[1]; trees.position.y = layerY(1);
+  grids.forEach((g, k) => { g.visible = on[k + 2] && !stacked; g.position.y = layerY(k + 2) - 0.4; g.material.opacity = 0.09 * Math.min(1, apart * 2); });
+  ties.visible = apart > 0.05; ties.scale.y = Math.max(0.001, layerY(4) + 4); ties.material.opacity = 0.4 * Math.min(1, apart * 2);
+}
+
+// ---------- sound
+let ctx, panner, audio = new Audio(), src, playing = -1; audio.crossOrigin = 'anonymous';
+function initAudio() {
+  if (ctx) return; ctx = new AudioContext(); src = ctx.createMediaElementSource(audio);
+  panner = new PannerNode(ctx, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 160, rolloffFactor: 0.6 });
+  src.connect(panner).connect(ctx.destination);
+}
+function play(i) {
+  if (!ctx || i === playing) return; playing = i;
+  if (i < 0) { audio.pause(); return; }
+  const r = R[i]; audio.src = '../' + r.audio; audio.currentTime = 0; audio.play().catch(() => {});
+  panner.positionX.value = wx(r.x); panner.positionY.value = 0; panner.positionZ.value = wz(r.y);
+}
+function levelNow(r) {                               // the measured level at the moment that is playing
+  if (audio.paused || !isFinite(audio.currentTime)) return [0, -1];
+  const t = (r.clipStart || 0) + audio.currentTime; const k = Math.min(r.level.length - 1, Math.floor(t / 0.5));
+  return [r.level[k], t];
+}
+
+// ---------- the card
+const ring = document.getElementById('ring'), rc = ring.getContext('2d');
+function drawCard(r) {
+  const W = 480, c = W / 2; rc.clearRect(0, 0, W, W); rc.fillStyle = '#0c0c0c'; rc.fillRect(0, 0, W, W);
+  const K = r.ring.length, r0 = 46, dr = 27;
+  for (let k = 0; k < K; k++) for (let b = 0; b < 6; b++) {
+    const v = r.ring[k][b]; if (v < 0.04) continue;
+    const a0 = -Math.PI / 2 + k / K * 2 * Math.PI, a1 = a0 + 2 * Math.PI / K * 0.86, ri = r0 + b * dr, ro = ri + dr * (0.35 + 0.6 * v);
+    rc.beginPath(); rc.arc(c, c, ro, a0, a1); rc.arc(c, c, ri, a1, a0, true); rc.closePath();
+    rc.globalAlpha = 0.25 + 0.75 * v; rc.fillStyle = '#' + BAND[b].getHexString(); rc.fill();
+  }
+  rc.globalAlpha = 1; rc.beginPath(); rc.arc(c, c, 10 + 26 * r.loud, 0, 7); rc.fillStyle = '#f2f2f0'; rc.fill();
+}
+function showCard(i) {
+  const el = document.getElementById('card'); if (i < 0) { el.style.display = 'none'; return; }
+  const r = R[i]; el.style.display = 'block'; drawCard(r);
+  document.getElementById('ctag').textContent = r.sim ? 'New sound card · simulated' : 'Sound card';
+  document.getElementById('cname').textContent = r.sim ? 'Your recording' : `Recording ${String(r.n).padStart(2, '0')}, ${r.time}`;
+  document.getElementById('c1').textContent = r.L50.toFixed(1) + ' dBFS';
+  document.getElementById('c2').textContent = r.centroidHz + ' Hz';
+  document.getElementById('c3').textContent = Math.round(r.eventsPerMin);
+  document.getElementById('cnote').textContent = r.sim
+    ? `Stand-in for a clip sent from the phone: it reuses the sound of recording ${String(r.n).padStart(2, '0')}. Its colours now fill the ground around it.`
+    : 'One turn is the whole recording. Rings run from low pitch at the centre to high at the rim. Turn on “Cards colour the ground” to see it spread over the plaza.';
+}
+
+// ---------- pointer
+const tip = document.getElementById('tip'), mouse = new THREE.Vector2(), v3 = new THREE.Vector3(), ray = new THREE.Raycaster();
+let mx = 0, my = 0, moved = 0;
+function nearest() {
+  let best = -1, bd = 22;
+  R.forEach((r, i) => { v3.set(wx(r.x), spots.position.y + 0.8, wz(r.y)).project(camera); if (v3.z > 1) return;
+    const d = Math.hypot((v3.x * 0.5 + 0.5) * innerWidth - mx, (-v3.y * 0.5 + 0.5) * innerHeight - my); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+const onMove = e => { mx = e.clientX; my = e.clientY; moved++;
+  active = nearest(); canvas.style.cursor = adding ? 'crosshair' : (active >= 0 ? 'pointer' : 'grab');
+  if (active >= 0) { const r = R[active]; tip.style.display = 'block'; tip.style.left = mx + 'px'; tip.style.top = my + 'px';
+    tip.textContent = r.sim ? 'your recording' : `${String(r.n).padStart(2, '0')} · ${r.time} · ${r.L50.toFixed(0)} dBFS`; play(active); }
+  else { tip.style.display = 'none'; if (pinned < 0) play(-1); else play(pinned); }
+};
+canvas.addEventListener('pointermove', onMove);
+canvas.addEventListener('pointerdown', () => moved = 0);
+const onUp = e => {
+  if (moved > 4) return;
+  if (adding) { mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera);
+    const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -spots.position.y), new THREE.Vector3());
+    if (hit) addRecording(hit.x + NX / 2, -hit.z + NY / 2); return; }
+  if (active < 0) { pinned = -1; showCard(-1); return; }
+  if (yourColour >= 0) { const c = new THREE.Color(YOURS[yourColour][0]); const u = U.uUser.value[active];
+    if (u.w && u.x === c.r && u.y === c.g && u.z === c.b) u.set(0, 0, 0, 0); else u.set(c.r, c.g, c.b, 1); }
+  pinned = active; showCard(active);
+};
+canvas.addEventListener('pointerup', onUp);
+
+// ---------- "Add a recording": what a clip sent from the phone would do to the place
+function addRecording(x, y) {
+  if (R.length >= MAXR) return;
+  const from = R[Math.floor(Math.random() * 24)], i = R.length;
+  const r = { ...from, x, y, sim: true, circles: [] }; R.push(r); U.uLoud.value[i] = r.loud; addSpot(r);
+  const A1 = geo.attributes.a1, A2 = geo.attributes.a2; let n = 0;
+  for (let k = 0; k < N; k++) {
+    if (A1.array[k * 4] > 0.5) continue; const d = Math.hypot(P[k * ST] - x, P[k * ST + 1] - y);
+    if (d < REACH && d < A2.array[k * 4] + 6) { A1.array[k * 4 + 1] = i; A2.array[k * 4] = d; n++;
+      let q = Math.random(), b = 0; while (b < 5 && (q -= r.bandShares[b]) > 0) b++; A1.array[k * 4 + 3] = b; }
+  }
+  A1.needsUpdate = A2.needsUpdate = true;
+  adding = false; document.getElementById('add').classList.remove('armed'); setHint();
+  if (!cardsGoal) document.getElementById('cards').click();
+  pinned = i; showCard(i); play(i);
+  console.log('added recording at', x.toFixed(1), y.toFixed(1), 'particles recoloured', n);
+}
+
+// ---------- controls
+const hint = document.getElementById('hint');
+function setHint() { hint.textContent = adding ? 'Click anywhere on the plaza to drop the new recording there.'
+  : yourColour >= 0 ? `Click a dot to mark it “${YOURS[yourColour][1]}”. Click again to clear.` : 'Move over a dot to hear that spot. Click it to see its card, or to mark it with your colour.'; }
+document.querySelectorAll('[data-layer]').forEach(b => b.onclick = () => { const k = b.dataset.layer; on[k] = !on[k]; b.classList.toggle('on', on[k]); });
+document.getElementById('cards').onclick = e => { cardsGoal = cardsGoal ? 0 : 1; e.currentTarget.classList.toggle('on', !!cardsGoal); };
+document.getElementById('add').onclick = e => { adding = !adding; e.currentTarget.classList.toggle('armed', adding); setHint(); };
+document.getElementById('stack').onclick = () => { apartGoal = 0; stack.classList.add('on'); explode.classList.remove('on'); fly(VIEW.stacked); };
+document.getElementById('explode').onclick = () => { apartGoal = 1; explode.classList.add('on'); stack.classList.remove('on'); fly(VIEW.apart); };
+document.getElementById('side').onclick = () => fly(apartGoal ? VIEW.side : [[0, 26, 470], [0, 8, 0]]);
+const sw = document.getElementById('sw');
+YOURS.forEach(([c, name], i) => { const el = document.createElement('i'); el.style.background = c; el.title = name;
+  el.onclick = () => { yourColour = yourColour === i ? -1 : i; [...sw.children].forEach((x, j) => x.classList.toggle('on', j === yourColour)); setHint(); }; sw.appendChild(el); });
+document.getElementById('enter').onclick = e => { initAudio(); ctx.resume(); e.currentTarget.remove(); };
+addEventListener('pointerdown', () => { try { initAudio(); ctx.resume(); } catch (e) {} }, { once: true });
+controls.addEventListener('start', () => camGoal.t = 1);
+
+// ---------- mirror camera, hover and taps between windows showing this page (presenter view and the big screen)
+{ let bc = null; try { bc = new BroadcastChannel('sonic-3d'); } catch (e) {}
+  let par = null; try { par = parent !== window ? parent : null; if (par) void par.name; } catch (e) { par = null; }
+  const embed = !!par && par.name === 'sonic-embed';
+  if (embed) audio.muted = true;
+  const under = () => { try { const pv = par && par.document.getElementById('pv'); return !embed && !!pv && !pv.hidden; } catch (e) { return false; } };
+  const now = () => performance.now(); let driving = 0, lastCam = 0, lastHov = 0;
+  canvas.addEventListener('pointerdown', e => { if (e.isTrusted) driving = Infinity; });
+  addEventListener('pointerup', e => { if (e.isTrusted) driving = now() + 900; });
+  canvas.addEventListener('wheel', e => { if (e.isTrusted) driving = Math.max(driving, now() + 900); }, { passive: true });
+  const sendCam = () => { if (bc) bc.postMessage({ cam: camera.position.toArray(), tgt: controls.target.toArray() }); };
+  controls.addEventListener('change', () => { if (now() > driving || now() - lastCam < 50) return; lastCam = now(); sendCam(); });
+  controls.addEventListener('end', () => { sendCam(); setTimeout(sendCam, 250); setTimeout(sendCam, 700); setTimeout(sendCam, 1300); });
+  canvas.addEventListener('pointermove', e => { if (!bc || !e.isTrusted || now() - lastHov < 60) return; lastHov = now();
+    bc.postMessage({ hov: [e.clientX / innerWidth, e.clientY / innerHeight] }); });
+  canvas.addEventListener('pointerup', e => { if (bc && e.isTrusted && moved <= 4) bc.postMessage({ tap: [e.clientX / innerWidth, e.clientY / innerHeight] }); });
+  if (bc) bc.onmessage = e => { const d = e.data || {}; if (under()) return;
+    if (d.cam) { camGoal.t = 1; camera.position.fromArray(d.cam); controls.target.fromArray(d.tgt); }
+    if (d.hov) { try { initAudio(); ctx.resume(); } catch (_) {} onMove({ clientX: d.hov[0] * innerWidth, clientY: d.hov[1] * innerHeight }); }
+    if (d.tap) { const q = { clientX: d.tap[0] * innerWidth, clientY: d.tap[1] * innerHeight }; onMove(q); moved = 0; onUp(q); } };
+}
+
+// ---------- frame
+const labs = [1, 2, 3, 4].map(k => document.getElementById('lab' + k));
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  U.uScale.value = h * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360)); }
+addEventListener('resize', resize); resize();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(0.05, clock.getDelta()); U.uTime.value += dt;
+  apart += (apartGoal - apart) * Math.min(1, dt * 4); cards += (cardsGoal - cards) * Math.min(1, dt * 4); U.uCards.value = cards;
+  if (camGoal.t < 1) { camGoal.t = Math.min(1, camGoal.t + dt * 0.9); const k = 1 - Math.pow(1 - camGoal.t, 3) > 0.999 ? 1 : dt * 3.2;
+    camera.position.lerp(camGoal.pos, k); controls.target.lerp(camGoal.tgt, k); }
+  arrange(); controls.update();
+  const L = U.uLevel.value; for (let i = 0; i < MAXR; i++) L[i] *= 0.86;
+  if (playing >= 0) { const [lv, t] = levelNow(R[playing]); L[playing] = Math.max(L[playing], lv);
+    balls.material.uniforms.uPlay.value = R[playing].sim ? -1 : playing; balls.material.uniforms.uPlayT.value = t; }
+  else balls.material.uniforms.uPlay.value = -1;
+  solid.material.uniforms.uPlay.value = balls.material.uniforms.uPlay.value; solid.material.uniforms.uPlayT.value = balls.material.uniforms.uPlayT.value;
+  BUSY.forEach(b => { const show = on[3] && apart > 0.6; b.el.style.display = show ? 'block' : 'none'; if (!show) return;
+    v3.set(wx(b.r.x), layerY(3) + b.h + 1, wz(b.r.y)).project(camera); b.el.style.left = (v3.x * 0.5 + 0.5) * innerWidth + 'px'; b.el.style.top = (-v3.y * 0.5 + 0.5) * innerHeight + 'px'; });
+  U.uActive.value = active;
+  if (ctx) { const p = camera.position, l = ctx.listener; camera.getWorldDirection(v3);
+    if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = v3.x; l.forwardY.value = v3.y; l.forwardZ.value = v3.z; } }
+  labs.forEach((el, k) => { const show = apart > 0.6 && on[k + 1]; el.style.display = show ? 'block' : 'none'; if (!show) return;
+    v3.set(-NX / 2 - 6, layerY(k + 1), 30).project(camera); el.style.left = (v3.x * 0.5 + 0.5) * innerWidth + 'px'; el.style.top = ((-v3.y * 0.5 + 0.5) * innerHeight - 8) + 'px'; });
+  renderer.render(scene, camera);
+});
+window.__demo = { R, on, U, play, addRecording, get apart() { return apart; }, get playing() { return playing; } };
+
+// Inside the walk-through page: hand the arrow keys back so the page can still move on.
+if (window.parent !== window) addEventListener('keydown', e => { if (['ArrowDown','ArrowUp','PageDown','PageUp'].includes(e.key)) { e.preventDefault(); window.parent.postMessage({ sonicNav: e.key }, '*'); } });
+</script>
+</body>
+</html>
